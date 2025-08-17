@@ -1,0 +1,24 @@
+# Python virtual environment
+venv/
+
+# Node.js dependencies
+node_modules/
+
+# Arduino IDE compilation files
+*.hex
+*.elf
+*.bin
+
+# MacOS
+.DS_Store
+
+# IDE files
+.vscode/
+.idea/
+
+# Temporary files
+*.tmp
+*.temp
+
+# Configuration file (contains WiFi credentials)
+config.h

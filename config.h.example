@@ -1,0 +1,20 @@
+/**
+ * WiFi Configuration Template
+ * Copy this file to config.h and update with your credentials
+ */
+
+#ifndef CONFIG_H
+#define CONFIG_H
+
+// WiFi Credentials - UPDATE THESE
+const char *WIFI_SSID = "your_wifi_ssid_here";
+const char *WIFI_PASSWORD = "your_wifi_password_here";
+
+// Static IP Configuration (optional)
+#define USE_STATIC_IP true
+#define STATIC_IP_ADDRESS "192.168.30.55"
+#define GATEWAY_ADDRESS "192.168.30.1"  // Update to match your router
+#define SUBNET_MASK "255.255.255.0"
+#define DNS_ADDRESS "8.8.8.8"
+
+#endif

@@ -1,0 +1,17 @@
+{
+  "name": "epaper-js-test",
+  "version": "1.0.0",
+  "description": "Test environment for e-Paper JavaScript functions",
+  "main": "test.js",
+  "scripts": {
+    "test": "node test.js",
+    "compare": "node compare.js"
+  },
+  "dependencies": {
+    "sharp": "^0.32.0"
+  },
+  "devDependencies": {},
+  "keywords": ["epaper", "javascript", "testing"],
+  "author": "",
+  "license": "MIT"
+}
