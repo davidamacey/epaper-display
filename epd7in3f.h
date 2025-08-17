@@ -77,12 +77,12 @@ static void EPD_7IN3F_Clear(byte color)
     Serial.printf("Starting clear with color 0x%X\n", color);
     EPD_SendCommand(0x10); // Data start transmission
     
-    // Match reference structure: width/2 * height (400 * 480 = 192000 bytes)
-    for(int i = 0; i < 400; i++) { // width/2 = 400 bytes per row
-        for(int j = 0; j < 480; j++) { // height = 480 rows
+    // Send 480 rows of 400 bytes each (800x480 = 192000 bytes total)
+    for(int row = 0; row < 480; row++) { // height = 480 rows
+        for(int col = 0; col < 400; col++) { // width/2 = 400 bytes per row
             EPD_SendData((color << 4) | color);
         }
-        if(i % 100 == 0) Serial.printf("Clear progress: %d/400\n", i);
+        if(row % 100 == 0) Serial.printf("Clear progress: %d/480\n", row);
     }
     
     Serial.println("Clear data complete, calling Show...");

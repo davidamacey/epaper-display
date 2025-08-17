@@ -158,6 +158,14 @@ bool Srvr__loop()
     // It means the buffer is empty initially
     Buff__bufInd = 0;
 
+    // State tracking for HTTP parsing
+    bool foundPostBody = false;
+    int headerEndMarker = 0; // Track \r\n\r\n sequence
+    int postBodyStart = 0;
+    bool isFirstLine = true;
+    char requestLine[200]; // Store the first line (GET/POST command)
+    int requestLineLen = 0;
+    
     // While the stream of 'client' has some data do...
     while (client.available()) {
         // Read a character from 'client'
@@ -166,15 +174,57 @@ bool Srvr__loop()
         // Save it in the buffer and increment its index
         Buff__bufArr[Buff__bufInd++] = (byte)q;
 
-        // If the carachter means the end of line, then...
-        if ((q == 10) || (q == 13)) {
-            // Clean the buffer
-            Buff__bufInd = 0;
-            continue;
+        // Capture the first line (request line) before any resets
+        if (isFirstLine && q != 10 && q != 13 && requestLineLen < 199) {
+            requestLine[requestLineLen++] = (char)q;
+        } else if (isFirstLine && (q == 10 || q == 13)) {
+            requestLine[requestLineLen] = '\0'; // Null terminate
+            isFirstLine = false;
+            Serial.printf("Request line: %s\n", requestLine);
         }
 
-        // Requests of files
-        if (Buff__bufInd >= 11) {
+        // Track the end of HTTP headers (look for \r\n\r\n)
+        if (!foundPostBody) {
+            if (q == 13) { // \r
+                headerEndMarker = (headerEndMarker == 0 || headerEndMarker == 2) ? 1 : 0;
+            } else if (q == 10) { // \n  
+                headerEndMarker = (headerEndMarker == 1) ? 2 : (headerEndMarker == 3) ? 4 : 0;
+            } else if (headerEndMarker == 2 && q == 13) { // Second \r
+                headerEndMarker = 3;
+            } else {
+                headerEndMarker = 0; // Reset if sequence broken
+            }
+            
+            // Found end of headers (\r\n\r\n)
+            if (headerEndMarker == 4) {
+                foundPostBody = true;
+                postBodyStart = Buff__bufInd; // Mark start of POST body
+                Serial.printf("Found POST body at position %d\n", postBodyStart);
+            }
+            
+            // Simpler debug: just detect any double newline (end of headers)
+            static int prevChar = 0;
+            if ((prevChar == 10 && q == 10) || (prevChar == 13 && q == 13)) {
+                if (!foundPostBody) {
+                    foundPostBody = true;
+                    postBodyStart = Buff__bufInd;
+                    Serial.printf("Found header end (double newline) at position %d\n", postBodyStart);
+                }
+            }
+            prevChar = q;
+        }
+
+        // If the character means the end of line in header parsing, then...
+        if ((q == 10) || (q == 13)) {
+            // Only clean buffer if we haven't found POST body yet AND it's not the first line
+            if (!foundPostBody && !isFirstLine) {
+                Buff__bufInd = 0;
+                continue;
+            }
+        }
+
+        // Requests of files - only check these if we haven't found POST body yet
+        if (!foundPostBody && Buff__bufInd >= 11) {
             if (Buff__signature(Buff__bufInd - 11, "/styles.css"))
                 return Srvr__file(client, 0, "styles.css");
 
@@ -191,6 +241,8 @@ bool Srvr__loop()
                 return Srvr__file(client, 4, "scriptD.js");
         }
 
+        // RESTORE ORIGINAL COMMAND DETECTION FOR LOAD COMMANDS
+        // (Keep URL parsing for GET requests only)
         // If the buffer's length is larger, than 4 (length of command's name), then...
         if (Buff__bufInd > 4) {
             // It is probably POST request, no need to send the 'index' page
@@ -273,19 +325,28 @@ bool Srvr__loop()
             // Image loading
             if (Buff__signature(Buff__bufInd - 4, "LOAD")) {
                 // Print log message: image loading
-                Serial.print("LOAD - DEBUG RECEIVED DATA");
-                Serial.printf("\nBuffer length: %d\n", Buff__bufInd);
-                Serial.print("Buffer contents (first 50 chars): ");
-                for(int i = 0; i < min(50, Buff__bufInd); i++) {
-                    Serial.print(Buff__bufArr[i]);
-                }
-                Serial.println();
+                static int chunkNum = 0;
+                chunkNum++;
                 
-                Serial.print("Last 20 chars: ");
-                for(int i = max(0, Buff__bufInd-20); i < Buff__bufInd; i++) {
-                    Serial.print(Buff__bufArr[i]);
+                // If we found POST body, adjust buffer to start from image data
+                if (foundPostBody && postBodyStart > 0) {
+                    // Move POST body data to beginning of buffer
+                    int bodyLength = Buff__bufInd - postBodyStart;
+                    memmove(Buff__bufArr, Buff__bufArr + postBodyStart, bodyLength);
+                    Buff__bufInd = bodyLength;
+                    Serial.printf("LOAD chunk %d: %d image bytes (POST body)\n", chunkNum, bodyLength);
+                } else {
+                    Serial.printf("LOAD chunk %d: %d chars (no POST body found)\n", chunkNum, Buff__bufInd);
                 }
-                Serial.println();
+                
+                // Decode and show first 3 bytes to verify encoding
+                if(Buff__bufInd > 6) {
+                    for(int i = 0; i < 6; i+=2) {
+                        int decoded = Buff__getByte(i);
+                        Serial.printf("Bytes[%d]: %c%c -> 0x%02X\n", i/2, Buff__bufArr[i], Buff__bufArr[i+1], decoded);
+                        if(i >= 4) break; // Only show first 3 decoded bytes
+                    }
+                }
 
                 // Load data into the e-Paper
                 // if there is loading function for current channel (black or red)
@@ -331,11 +392,41 @@ bool Srvr__loop()
                 break;
             }
 
+            // Image loading
+            if (Buff__signature(Buff__bufInd - 4, "LOAD")) {
+                // Print log message: image loading
+                static int chunkNum = 0;
+                chunkNum++;
+                Serial.printf("ORIGINAL LOAD DETECTION: chunk %d, %d chars\n", chunkNum, Buff__bufInd);
+                
+                // Decode and show first 3 bytes to verify encoding
+                if(Buff__bufInd > 6) {
+                    for(int i = 0; i < 6; i+=2) {
+                        int decoded = Buff__getByte(i);
+                        Serial.printf("Bytes[%d]: %c%c -> 0x%02X\n", i/2, Buff__bufArr[i], Buff__bufArr[i+1], decoded);
+                        if(i >= 4) break; // Only show first 3 decoded bytes
+                    }
+                }
+
+                // Load data into the e-Paper
+                if (EPD_dispLoad != 0)
+                    EPD_dispLoad();
+                break;
+            }
+
             // If the routine reaches this code,
             // it means the there is no known commands,
             // the server has to send the 'index' page
             isIndexPage = true;
         }
+    }
+
+    // Debug: Show final request info
+    Serial.printf("Processing request: %s\n", requestLine);
+    if (foundPostBody && postBodyStart > 0) {
+        Serial.printf("POST body found at position %d\n", postBodyStart);
+    } else {
+        Serial.printf("No POST body found, full request length: %d\n", Buff__bufInd);
     }
 
     // Clear data stream of the 'client'
