@@ -29,7 +29,6 @@ void setup()
     EPD_initSPI();
 
     // Initialization is complete
-    Serial.print("\r\nOk!\r\n");
 }
 
 /* The main loop -------------------------------------------------------------*/

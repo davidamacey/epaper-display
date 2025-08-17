@@ -15,17 +15,13 @@
 
 static void EPD_7IN3F_BusyHigh(void)// If BUSYN=0 then waiting  
 {
-    Serial.print("Waiting for display ready...");
     int timeout = 10000; // 10 second timeout
     while(!(digitalRead(PIN_SPI_BUSY)) && timeout > 0) {
         delay(10);
         timeout--;
-        if(timeout % 100 == 0) Serial.print(".");
     }
     if(timeout <= 0) {
-        Serial.println(" TIMEOUT!");
     } else {
-        Serial.println(" Ready!");
     }
 }
 
@@ -38,43 +34,32 @@ static void EPD_7IN3F_BusyLow(void)// If BUSYN=1 then waiting
 
 static void EPD_7IN3F_Show(void)
 {
-    Serial.println("EPD_7IN3F_Show START");
     
-    Serial.println("Sending power on command...");
     EPD_SendCommand(0x04);//Power on
-    Serial.println("Waiting for display after power on...");
     EPD_7IN3F_BusyHigh();
     
-    Serial.println("Sending display refresh command...");
     EPD_SendCommand(0x12);//Display refresh
     EPD_SendData(0x00);//Required data byte for display refresh
-    Serial.println("Waiting for display after refresh...");
     EPD_7IN3F_BusyHigh();
     
-    Serial.println("Sending power off command...");
     EPD_SendCommand(0x02);//Power off
     EPD_SendData(0x00);//Required data byte for power off
-    Serial.println("Waiting for display after power off...");
     EPD_7IN3F_BusyHigh();
     
     // Add sleep command like reference - this might be the missing piece!
-    Serial.println("Sending deep sleep command...");
     EPD_SendCommand(0x07);//Deep sleep
     EPD_SendData(0xA5);
     delay(100);
     
     // Critical: Set RST low like reference Sleep function
-    Serial.println("Setting RST pin LOW to trigger display...");
     digitalWrite(PIN_SPI_RST, LOW);
     delay(10);
     digitalWrite(PIN_SPI_RST, HIGH);
     
-    Serial.print("EPD_7IN3F_Show END\r\n");
 }
 
 static void EPD_7IN3F_Clear(byte color)
 {
-    Serial.printf("Starting clear with color 0x%X\n", color);
     EPD_SendCommand(0x10); // Data start transmission
     
     // Match reference structure: width/2 * height (400 * 480 = 192000 bytes)
@@ -82,33 +67,26 @@ static void EPD_7IN3F_Clear(byte color)
         for(int j = 0; j < 480; j++) { // height = 480 rows
             EPD_SendData((color << 4) | color);
         }
-        if(i % 100 == 0) Serial.printf("Clear progress: %d/400\n", i);
     }
     
-    Serial.println("Clear data complete, calling Show...");
     EPD_7IN3F_Show();
-    Serial.println("Clear complete");
 }
 
 // Simple test - just clear to white
 static void EPD_7IN3F_TestClear(void)
 {
-    Serial.println("Testing simple clear to white...");
     EPD_7IN3F_Clear(0x1); // Clear to white
 }
 
 // Test function to display 7 color blocks - matches Waveshare reference exactly
 static void EPD_7IN3F_Test7Colors(void)
 {
-    Serial.print("Starting 7-color test (reference format)\r\n");
     
     // Colors from reference: Black, Blue, Green, Orange, Red, Yellow, White, White
     byte Color_seven[8] = {0x0, 0x3, 0x2, 0x6, 0x4, 0x5, 0x1, 0x1};
     
-    Serial.println("Sending data start command...");
     EPD_SendCommand(0x10); // Data start transmission
     
-    Serial.println("Sending top half data...");
     // Top half - first 4 colors
     for(int i = 0; i < 240; i++) {
         for(int k = 0; k < 4; k++) {
@@ -116,10 +94,8 @@ static void EPD_7IN3F_Test7Colors(void)
                 EPD_SendData((Color_seven[k] << 4) | Color_seven[k]);
             }
         }
-        if(i % 60 == 0) Serial.printf("Top half row %d\n", i);
     }
     
-    Serial.println("Sending bottom half data...");
     // Bottom half - last 4 colors  
     for(int i = 0; i < 240; i++) {
         for(int k = 4; k < 8; k++) {
@@ -127,18 +103,14 @@ static void EPD_7IN3F_Test7Colors(void)
                 EPD_SendData((Color_seven[k] << 4) | Color_seven[k]);
             }
         }
-        if(i % 60 == 0) Serial.printf("Bottom half row %d\n", i);
     }
     
-    Serial.println("Data sending complete, calling Show...");
     EPD_7IN3F_Show();
-    Serial.print("7-color test complete\r\n");
 }
 
 // Test function for checkerboard pattern
 static void EPD_7IN3F_TestCheckerboard(void)
 {
-    Serial.print("Starting checkerboard test\r\n");
     
     EPD_SendCommand(0x10); // Data start transmission
     
@@ -166,15 +138,12 @@ static void EPD_7IN3F_TestCheckerboard(void)
         }
     }
     
-    Serial.println("Checkerboard data sending complete, calling Show...");
     EPD_7IN3F_Show();
-    Serial.print("Checkerboard test complete\r\n");
 }
 
 // Test function for vertical stripes pattern
 static void EPD_7IN3F_TestStripes(void)
 {
-    Serial.print("Starting stripes test\r\n");
     
     EPD_SendCommand(0x10); // Data start transmission
     
@@ -201,9 +170,7 @@ static void EPD_7IN3F_TestStripes(void)
         }
     }
     
-    Serial.println("Stripes data sending complete, calling Show...");
     EPD_7IN3F_Show();
-    Serial.print("Stripes test complete\r\n");
 }
 
 // Simple 5x7 font bitmap for basic text (uppercase letters and space)
@@ -248,7 +215,6 @@ static int get_font_index(char c) {
 // Test function for "HELLO DAVID" text
 static void EPD_7IN3F_TestText(void)
 {
-    Serial.print("Starting text test\r\n");
     
     EPD_SendCommand(0x10); // Data start transmission
     
@@ -264,8 +230,6 @@ static void EPD_7IN3F_TestText(void)
     int start_x = (800 - text_pixel_width) / 2;
     int start_y = (480 - text_pixel_height) / 2;
     
-    Serial.printf("Text positioning: start_x=%d, start_y=%d, width=%d, height=%d\n", 
-                  start_x, start_y, text_pixel_width, text_pixel_height);
     
     // Fill entire screen with white background first, then add black text
     for(int y = 0; y < 480; y++) {
@@ -315,30 +279,23 @@ static void EPD_7IN3F_TestText(void)
             // Send the combined pixel data (both pixels default to white unless text)
             EPD_SendData((pixel1_color << 4) | pixel2_color);
         }
-        if(y % 100 == 0) Serial.printf("Text render row %d/480\n", y);
     }
     
-    Serial.println("Text data sending complete, calling Show...");
     EPD_7IN3F_Show();
-    Serial.print("Text test complete\r\n");
 }
 
 int EPD_7IN3F_init() 
 {
-    Serial.println("Starting EPD_7IN3F_init...");
     
     // Check BUSY pin state before reset
-    Serial.printf("BUSY pin before reset: %d\n", digitalRead(PIN_SPI_BUSY));
     
     EPD_Reset();
     delay(100); // Give more time after reset
     
     // Check BUSY pin state after reset
-    Serial.printf("BUSY pin after reset: %d\n", digitalRead(PIN_SPI_BUSY));
     
     EPD_7IN3F_BusyHigh();
     
-    Serial.println("Sending initialization commands...");
     
     // Critical initialization command from reference
     EPD_SendCommand(0xAA);
@@ -426,7 +383,6 @@ int EPD_7IN3F_init()
     EPD_SendCommand(0xE6);//TSSET
     EPD_SendData(0x00);
     
-    Serial.println("EPD_7IN3F_init completed successfully!");
     
     // Don't power on here - do it in Show() function
     // Don't send 0x10 here - send it before actual data

@@ -120,9 +120,6 @@ bool Srvr__file(WiFiClient client, int fileIndex, char *fileName)
     client.print("\r\n");
     delay(1);
 
-    // Print log message: the end of request processing
-    Serial.println(">>>");
-
     return true;
 }
 
@@ -138,8 +135,6 @@ bool Srvr__loop()
     if (!client)
         return false;
 
-    // Print log message: the start of request processing
-    Serial.print("<<<");
 
     // Waiting the client is ready to send data
     while (!client.available())
@@ -198,11 +193,9 @@ bool Srvr__loop()
 
             // e-Paper driver initialization
             if (Buff__signature(Buff__bufInd - 4, "EPD")) {
-                Serial.print("\r\nEPD\r\n");
+                Serial.println("Display initialized");
                 // Always use index 0 for 7.3" display
                 EPD_dispIndex = 0;
-                // Print log message: initialization of e-Paper (e-Paper's type)
-                Serial.printf("EPD %s", EPD_dispMass[EPD_dispIndex].title);
 
                 // Initialization
                 EPD_dispInit();
@@ -272,21 +265,6 @@ bool Srvr__loop()
 
             // Image loading
             if (Buff__signature(Buff__bufInd - 4, "LOAD")) {
-                // Print log message: image loading
-                Serial.print("LOAD - DEBUG RECEIVED DATA");
-                Serial.printf("\nBuffer length: %d\n", Buff__bufInd);
-                Serial.print("Buffer contents (first 50 chars): ");
-                for(int i = 0; i < min(50, Buff__bufInd); i++) {
-                    Serial.print(Buff__bufArr[i]);
-                }
-                Serial.println();
-                
-                Serial.print("Last 20 chars: ");
-                for(int i = max(0, Buff__bufInd-20); i < Buff__bufInd; i++) {
-                    Serial.print(Buff__bufArr[i]);
-                }
-                Serial.println();
-
                 // Load data into the e-Paper
                 // if there is loading function for current channel (black or red)
                 if (EPD_dispLoad != 0)
@@ -297,8 +275,6 @@ bool Srvr__loop()
 
             // Select the next data channel
             if (Buff__signature(Buff__bufInd - 4, "NEXT")) {
-                // Print log message: next data channel
-                Serial.print("NEXT");
 
                 // Instruction code for for writting data into
                 // e-Paper's memory
@@ -306,8 +282,6 @@ bool Srvr__loop()
 
                 // If the instruction code isn't '-1', then...
                 if (code != -1) {
-                    // Print log message: instruction code
-                    Serial.printf(" %x", code);
 
                     // Do the selection of the next data channel
                     EPD_SendCommand(code);
@@ -325,8 +299,7 @@ bool Srvr__loop()
                 // Show results and Sleep
                 EPD_dispMass[EPD_dispIndex].show();
 
-                //Print log message: show
-                Serial.print("\r\nSHOW");
+                Serial.println("Image displayed");
                 //client.print("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n");
                 break;
             }
@@ -354,7 +327,5 @@ bool Srvr__loop()
     client.print("\r\n");
     delay(1);
 
-    // Print log message: the end of request processing
-    Serial.println(">>>");
     return true;
 }

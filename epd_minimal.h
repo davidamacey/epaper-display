@@ -96,20 +96,14 @@ void EPD_Send_2(byte c, byte v1, byte v2)
 /* This function is used to 'wake up" the e-Paper from the deep sleep mode ---*/
 void EPD_Reset() 
 {
-    Serial.println("Starting EPD Reset sequence...");
-    Serial.printf("Initial RST pin state: %d\n", digitalRead(PIN_SPI_RST));
     
     digitalWrite(PIN_SPI_RST, HIGH); 
     delay(500);    // Longer initial high
-    Serial.println("RST set LOW...");
     digitalWrite(PIN_SPI_RST, LOW);    
     delay(50);     // Longer reset pulse
-    Serial.println("RST set HIGH...");
     digitalWrite(PIN_SPI_RST, HIGH); 
     delay(500);    // Longer recovery time
     
-    Serial.printf("Final RST pin state: %d\n", digitalRead(PIN_SPI_RST));
-    Serial.println("Reset sequence complete");
 }
 
 /* Include only 7.3" display driver ------------------------------------------*/

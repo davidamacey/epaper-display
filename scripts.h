@@ -1,11 +1,11 @@
 /**
 ******************************************************************************
-* @file    scripts-debug.h
-* @author  Debug version for troubleshooting
+* @file    scripts.h
+* @author  ESP32 e-Paper Display Controller
 * @version V2.1.0
 * @date    16-August-2025
-* @brief   Debug version with extensive logging for image processing
-*          This version adds console.log statements at every step
+* @brief   Production JavaScript for e-Paper image processing and upload
+*          Clean version with debug statements removed
 *
 ******************************************************************************
 */
@@ -20,19 +20,15 @@ client.println(
 "function setInn(n,i){ document.getElementById(n).innerHTML=i;}\r\n"
 
 "function processFiles(files){\r\n"
-    "console.log('processFiles called with', files.length, 'files');\r\n"
     "var file=files[0];\r\n"
-    "console.log('Processing file:', file.name, 'size:', file.size, 'type:', file.type);\r\n"
     "var reader=new FileReader();\r\n"
     "srcImg=new Image();\r\n"
     "reader.onload=function(e){\r\n"
-        "console.log('File loaded, data URL length:', e.target.result.length);\r\n"
         "setInn('srcBox','<img id=\"imgView\" class=\"sourceImage\">');\r\n"
         "var img=getElm('imgView');\r\n"
         "img.src=e.target.result;\r\n"
         "srcImg.src=e.target.result;\r\n"
         "srcImg.onload=function(){\r\n"
-            "console.log('Source image loaded - dimensions:', srcImg.width, 'x', srcImg.height);\r\n"
         "};\r\n"
     "};\r\n"
     
@@ -68,7 +64,6 @@ client.println(
 "}\r\n"
 //-------------------------------------------
 "window.onload = function(){\r\n"
-    "console.log('Window loaded - initializing e-Paper interface');\r\n"
     "srcBox = getElm('srcBox');\r\n"
     "srcBox.ondragenter=ignoreDrag;\r\n"
     "srcBox.ondragover=ignoreDrag;\r\n"
@@ -86,8 +81,6 @@ client.println(
 "[[0,0,0],[255,255,255],[0,255,0],[0,0,255],[255,0,0],[255,255,0],[255,128,0]]];\r\n"//7-color E-Paper 
   
 "epdArr=[[800,480,7]];\r\n"
-"console.log('Palette initialized with', palArr.length, 'palettes');\r\n"
-"console.log('7-color palette:', palArr[7]);\r\n"
 
 "setInn('BT',\r\n"
 "Btn(0,'Select image file','processFiles(this.files);')+\r\n"
@@ -115,11 +108,9 @@ client.println(
 "setInn('WH',getNud('w','200')+getNud('h','200'));\r\n"
   
 "setInn('RB',RB(0,'7.3 inch 7-color (800x480)'));\r\n"
-"console.log('Interface initialized successfully');\r\n"
 "}\r\n"
 //-------------------------------------------
 "function rbClick(index){\r\n"
-    "console.log('Display type selected:', index);\r\n"
     "getElm('nud_w').value=\"\"+epdArr[index][0];\r\n"
     "getElm('nud_h').value=\"\"+epdArr[index][1];\r\n"
     "getElm('nud_x').value=\"0\";\r\n"
@@ -151,17 +142,10 @@ client.println(
 	"var g = p.data[i+1];\r\n"
 	"var b = p.data[i+2];\r\n"
 	"var result = getNear(r, g, b);\r\n"
-	"// Debug first few color mappings\r\n"
-	"if(i < 40) {\r\n"
-		"console.log('getVal_7color: RGB('+r+','+g+','+b+') -> color', result, curPal[result]);\r\n"
-	"}\r\n"
 	"return result;\r\n"
 "}\r\n"
 //-------------------------------------------
 "function setVal(p,i,c){\r\n"
-    "if(i < 40) {\r\n"
-        "console.log('setVal: index', i/4, 'color', c, 'RGB:', curPal[c]);\r\n"
-    "}\r\n"
     "p.data[i]=curPal[c][0];\r\n"
     "p.data[i+1]=curPal[c][1];\r\n"
     "p.data[i+2]=curPal[c][2];\r\n"
@@ -226,7 +210,6 @@ void sendJS_C(WiFiClient client)
 {
     client.println(
 "function setActiveButton(btnId){\r\n"
-    "console.log('Setting active button:', btnId);\r\n"
     "// Remove active class from all buttons\r\n"
     "for(var i=1;i<=15;i++){\r\n"
         "var lbl=getElm('lbl_'+i);\r\n"
@@ -237,12 +220,10 @@ void sendJS_C(WiFiClient client)
     "if(activeLbl)activeLbl.classList.add('active');\r\n"
 "}\r\n"
 "function testPattern(btnId,cmd,name){\r\n"
-    "console.log('Testing pattern:', name, 'command:', cmd);\r\n"
     "setActiveButton(btnId);\r\n"
     "setInn('logTag','Sending test pattern...');\r\n"
     "var testReq=new XMLHttpRequest();\r\n"
     "testReq.onload=testReq.onerror=function(){\r\n"
-        "console.log('Test pattern response received');\r\n"
         "setInn('logTag','Test pattern sent! Display updating...');\r\n"
         "setTimeout(function(){setInn('logTag','Test complete.');},3000);\r\n"
     "};\r\n"
@@ -250,15 +231,12 @@ void sendJS_C(WiFiClient client)
     "testReq.send('');\r\n"
 "}\r\n"
 "function procImg(isLvl,isRed,autoScale){\r\n"
-    "console.log('=== PROCESSING IMAGE ===');\r\n"
-    "console.log('Parameters: isLvl='+isLvl+', isRed='+isRed+', autoScale='+autoScale);\r\n"
     "if (document.getElementsByClassName('sourceImage').length == 0){\r\n"
         "alert('First select image');\r\n"
         "return;\r\n"
     "}\r\n"
     
     "var palInd=epdArr[epdInd][2];\r\n"
-    "console.log('Using palette index:', palInd);\r\n"
     
     "if (isRed&&((palInd&1)==0)){\r\n"
         "alert('This white-black display');\r\n"
@@ -267,17 +245,14 @@ void sendJS_C(WiFiClient client)
     
     "if (!isRed)palInd=palInd&0xFE;\r\n"
     "curPal=palArr[palInd];\r\n"
-    "console.log('Selected palette:', curPal);\r\n"
     
     "getElm('dstBox').innerHTML=\r\n"
     "'<span class=\"title\">Processed image</span><br><canvas id=\"canvas\"></canvas>';\r\n" 
     "var canvas=getElm('canvas');\r\n"
     "sW=srcImg.width;\r\n"
     "sH=srcImg.height;\r\n"
-    "console.log('Source image dimensions:', sW, 'x', sH);\r\n"
     "source=getElm('source');\r\n"
     "if(!source) { \r\n"
-        "console.log('Creating source canvas element');\r\n"
         "source = document.createElement('canvas');\r\n"
         "source.id = 'source';\r\n"
         "source.className = 'hidden_input';\r\n"
@@ -287,25 +262,19 @@ void sendJS_C(WiFiClient client)
     "// Get display dimensions\r\n"
     "var displayW=epdArr[epdInd][0];\r\n"
     "var displayH=epdArr[epdInd][1];\r\n"
-    "console.log('Display dimensions:', displayW, 'x', displayH);\r\n"
     
     "if(autoScale){\r\n"
-        "console.log('Auto-scaling mode');\r\n"
         "// Auto-scale to fit display (preserve aspect ratio)\r\n"
         "var scale=Math.min(displayW/sW,displayH/sH);\r\n"
         "var scaledW=Math.floor(sW*scale);\r\n"
         "var scaledH=Math.floor(sH*scale);\r\n"
         "var offsetX=Math.floor((displayW-scaledW)/2);\r\n"
         "var offsetY=Math.floor((displayH-scaledH)/2);\r\n"
-        "console.log('Scaling factor:', scale.toFixed(3));\r\n"
-        "console.log('Scaled size:', scaledW, 'x', scaledH);\r\n"
-        "console.log('Offset:', offsetX, ',', offsetY);\r\n"
         
         "// Create source canvas with ONLY the scaled image (no borders)\r\n"
         "source.width=scaledW;\r\n"
         "source.height=scaledH;\r\n"
         "source.getContext('2d').drawImage(srcImg,0,0,scaledW,scaledH);\r\n"
-        "console.log('Source canvas created:', scaledW, 'x', scaledH);\r\n"
         
         "// Process the scaled image area only\r\n"
         "dX=0;dY=0;dW=scaledW;dH=scaledH;\r\n"
@@ -317,7 +286,6 @@ void sendJS_C(WiFiClient client)
         "getElm('nud_w').value=scaledW;\r\n"
         "getElm('nud_h').value=scaledH;\r\n"
     "}else{\r\n"
-        "console.log('Manual crop mode');\r\n"
         "// Manual crop mode\r\n"
         "source.width=sW;\r\n"
         "source.height=sH;\r\n"
@@ -326,7 +294,6 @@ void sendJS_C(WiFiClient client)
         "dY=parseInt(getElm('nud_y').value);\r\n"
         "dW=parseInt(getElm('nud_w').value);\r\n"
         "dH=parseInt(getElm('nud_h').value);\r\n"
-        "console.log('Manual crop area:', dX, dY, dW, dH);\r\n"
     "}\r\n"
     
     "if((dW<3)||(dH<3)){\r\n"
@@ -336,21 +303,16 @@ void sendJS_C(WiFiClient client)
     
     "canvas.width=dW;\r\n"
     "canvas.height=dH;\r\n"
-    "console.log('Output canvas size:', dW, 'x', dH);\r\n"
     "var ctx = canvas.getContext('2d');\r\n"
     "var index=0;\r\n"
     "var pSrc=source.getContext('2d').getImageData(0,0,sW,sH);\r\n"
-    "console.log('Source ImageData length:', pSrc.data.length, 'for', sW*sH, 'pixels');\r\n"
-    "console.log('First 20 source bytes:', Array.from(pSrc.data.slice(0,20)));\r\n"
     "var pDst=ctx.createImageData(dW,dH);\r\n"
     "// Initialize to white background\r\n"
     "for(var initIdx=0; initIdx<pDst.data.length; initIdx+=4) {\r\n"
         "pDst.data[initIdx]=255; pDst.data[initIdx+1]=255; pDst.data[initIdx+2]=255; pDst.data[initIdx+3]=255;\r\n"
     "}\r\n"
-    "console.log('Destination canvas initialized:', dW, 'x', dH, '=', dW*dH, 'pixels');\r\n"
     
     "if(isLvl){\r\n"
-        "console.log('Using level mode (no dithering)');\r\n"
         "var pixelCount = 0;\r\n"
         "for (var j=0;j<dH;j++){\r\n"
             "var y=dY+j;\r\n"
@@ -370,17 +332,12 @@ void sendJS_C(WiFiClient client)
                  
                  "var pos=(y*sW+x)*4;\r\n"     
                  "var nearColor=getNear(pSrc.data[pos],pSrc.data[pos+1],pSrc.data[pos+2]);\r\n"
-                 "if(pixelCount < 10) {\r\n"
-                     "console.log('Level pixel', pixelCount, 'at ('+x+','+y+') pos', pos, 'RGB:', pSrc.data[pos], pSrc.data[pos+1], pSrc.data[pos+2], '-> color', nearColor);\r\n"
-                 "}\r\n"
                  "setVal(pDst,index,nearColor);\r\n"
                  "index+=4;\r\n"
                  "pixelCount++;\r\n"
              "}\r\n"
          "}\r\n"
-         "console.log('Level mode complete, processed', pixelCount, 'pixels');\r\n"
     "}else{\r\n"
-        "console.log('Using dithering mode (Floyd-Steinberg)');\r\n"
         "// CORRECTED Floyd-Steinberg dithering - matches tested Node.js version\r\n"
         "var aInd=0;\r\n"
         "var bInd=1;\r\n"
@@ -390,7 +347,6 @@ void sendJS_C(WiFiClient client)
         
         "for (var i=0;i<dW;i++)\r\n"
             "errArr[bInd][i]=[0,0,0];\r\n"
-        "console.log('Error arrays initialized for width', dW);\r\n"
             
         "var pixelCount = 0;\r\n"
         "for (var j=0;j<dH;j++){\r\n"
@@ -418,14 +374,8 @@ void sendJS_C(WiFiClient client)
                 "var r=pSrc.data[pos  ]+old[0];\r\n"
                 "var g=pSrc.data[pos+1]+old[1];\r\n"
                 "var b=pSrc.data[pos+2]+old[2];\r\n"
-                "if(pixelCount < 10) {\r\n"
-                    "console.log('Dither pixel', pixelCount, 'at ('+x+','+y+') original RGB:', pSrc.data[pos], pSrc.data[pos+1], pSrc.data[pos+2], 'error:', old, 'adjusted RGB:', r.toFixed(1), g.toFixed(1), b.toFixed(1));\r\n"
-                "}\r\n"
                 "var colorIndex = getNear(r,g,b);\r\n"
                 "var colVal = curPal[colorIndex];\r\n"
-                "if(pixelCount < 10) {\r\n"
-                    "console.log('  -> color', colorIndex, colVal);\r\n"
-                "}\r\n"
                 "setVal(pDst, index, colorIndex);\r\n"
                 "index += 4;\r\n"
                 "r=(r-colVal[0]);\r\n"
@@ -479,16 +429,10 @@ void sendJS_C(WiFiClient client)
                 "}\r\n"
                 "pixelCount++;\r\n"
             "}\r\n"
-            "if(j < 5) {\r\n"
-                "console.log('Row', j, 'complete, processed', (j+1)*dW, 'pixels so far');\r\n"
-            "}\r\n"
         "}\r\n"
-        "console.log('Dithering complete, processed', pixelCount, 'pixels');\r\n"
     "}\r\n"
 
     "canvas.getContext('2d').putImageData(pDst,0,0);\r\n"
-    "console.log('=== IMAGE PROCESSING COMPLETE ===');\r\n"
-    "console.log('Canvas updated with processed image');\r\n"
 "}\r\n");
 }// Debug upload section for scripts-debug.h
 
@@ -505,7 +449,6 @@ client.println(
 
 "function u_send(cmd,next)\r\n"
 "{\r\n"
-    "console.log('Sending command:', cmd, 'next:', next);\r\n"
     "xhReq.open('POST',rqPrf+cmd, true);\r\n"
     "xhReq.send('');\r\n"
 
@@ -515,7 +458,6 @@ client.println(
 
 "function u_next()\r\n"
 "{\r\n"
-    "console.log('u_next called');\r\n"
     "lnInd=0;\r\n"
     "pxInd=0;\r\n"
     "u_send('NEXT_',true);\r\n"
@@ -523,7 +465,6 @@ client.println(
 
 "function u_done()\r\n"
 "{\r\n"
-    "console.log('Upload complete!');\r\n"
     "setInn('logTag','Complete!');\r\n"
     "return u_send('SHOW_',true);\r\n"
 "}\r\n"
@@ -533,19 +474,16 @@ client.println(
     "var progress = k1+k2*pxInd/a.length;\r\n"
     "var x=''+progress;\r\n"
     "if(x.length>5)x=x.substring(0,5);\r\n"
-    "console.log('Upload progress:', progress.toFixed(1)+'%, sent', pxInd, '/', a.length, 'pixels');\r\n"
     "setInn('logTag','Progress: '+x+'%');\r\n"
     "return u_send(rqMsg+wordToStr(rqMsg.length)+'LOAD_',pxInd>=a.length);\r\n"
 "}\r\n"
 
 "function u_data(a,c,k1,k2)\r\n"
 "{\r\n"
-    "console.log('u_data called: array length', a.length, 'mode', c, 'pxInd', pxInd);\r\n"
     "rqMsg='';\r\n"
   
     "if(c==-1)\r\n"
     "{\r\n"
-        "console.log('Packing mode -1 (16-bit words)');\r\n"
         "while((pxInd<a.length)&&(rqMsg.length<1000))\r\n"
         "{\r\n"
             "var v=0;\r\n"
@@ -555,7 +493,6 @@ client.println(
     "}\r\n"
     "else if(c==-2)\r\n"
     "{\r\n"
-        "console.log('Packing mode -2 (2 pixels per byte) - 7-color mode');\r\n"
         "var bytesInThisChunk = 0;\r\n"
         "while((pxInd<a.length)&&(rqMsg.length<1000))\r\n"
         "{\r\n"
@@ -563,17 +500,12 @@ client.println(
             "var pixel1=(pxInd<a.length)?a[pxInd++]:0;\r\n"
             "var pixel2=(pxInd<a.length)?a[pxInd++]:0;\r\n"
             "var byte_val=(pixel1<<4)|pixel2;\r\n"
-            "if(bytesInThisChunk < 10) {\r\n"
-                "console.log('Packing pixels', pixel1, pixel2, '-> byte 0x'+byte_val.toString(16).padStart(2,'0'), 'at position', pxInd-2);\r\n"
-            "}\r\n"
             "rqMsg += byteToStr(byte_val);\r\n"
             "bytesInThisChunk++;\r\n"
         "}\r\n"
-        "console.log('Packed', bytesInThisChunk, 'bytes in this chunk, message length:', rqMsg.length);\r\n"
     "}\r\n"
     "else\r\n"
     "{\r\n"
-        "console.log('Packing mode', c, '(bit packing)');\r\n"
         "while((pxInd<a.length)&&(rqMsg.length<1000))\r\n"
         "{\r\n"
             "var v=0;\r\n"
@@ -587,7 +519,6 @@ client.println(
 
 "function u_line(a,c,k1,k2)\r\n"
 "{\r\n"
-    "console.log('u_line called');\r\n"
     "var x;\r\n"
     "rqMsg='';\r\n"
 	"while(rqMsg.length<1000)\r\n"
@@ -605,25 +536,20 @@ client.println(
 
 "function uploadImage()\r\n"
 "{\r\n"
-    "console.log('=== UPLOAD IMAGE STARTED ===');\r\n"
     "var c=getElm('canvas');\r\n"
     "if(!c) { \r\n"
-        "console.error('No canvas found!');\r\n"
         "alert('No processed image found! Please process an image first.'); \r\n"
         "return; \r\n"
     "}\r\n"
-    "console.log('Canvas found:', c.width, 'x', c.height);\r\n"
     "// Ensure palette is set correctly for 7-color display\r\n"
     "var palInd=epdArr[epdInd][2];\r\n"
     "curPal=palArr[palInd];\r\n"
-    "console.log('Upload palette:', curPal);\r\n"
     "var imgW=c.width;\r\n"
     "var imgH=c.height;\r\n"
     
     "// Create full-size display canvas for upload\r\n"
     "var displayW=800;\r\n"
     "var displayH=480;\r\n"
-    "console.log('Creating upload canvas:', displayW, 'x', displayH);\r\n"
     "var uploadCanvas=document.createElement('canvas');\r\n"
     "uploadCanvas.width=displayW;\r\n"
     "uploadCanvas.height=displayH;\r\n"
@@ -632,24 +558,19 @@ client.println(
     "// Fill with white background\r\n"
     "uploadCtx.fillStyle='white';\r\n"
     "uploadCtx.fillRect(0,0,displayW,displayH);\r\n"
-    "console.log('Upload canvas filled with white background');\r\n"
     
     "// Center the dithered image\r\n"
     "var offsetX=Math.floor((displayW-imgW)/2);\r\n"
     "var offsetY=Math.floor((displayH-imgH)/2);\r\n"
     "uploadCtx.drawImage(c,offsetX,offsetY);\r\n"
-    "console.log('Dithered image centered at:', offsetX, offsetY);\r\n"
     
     "// Get image data from the full-size canvas\r\n"
     "var p=uploadCtx.getImageData(0,0,displayW,displayH);\r\n"
-    "console.log('Upload ImageData retrieved:', p.data.length, 'bytes for', displayW*displayH, 'pixels');\r\n"
-    "console.log('First 20 upload bytes:', Array.from(p.data.slice(0,20)));\r\n"
     
     "var w=dispW=displayW;\r\n"
     "var h=dispH=displayH;\r\n"
     "var a=new Array(w*h);\r\n"
     "var i=0;\r\n"
-    "console.log('Converting', w*h, 'pixels to color indices...');\r\n"
     "for(var y=0;y<h;y++) {\r\n"
         "for(var x=0;x<w;x++,i++) {\r\n"
             "// TEST: Create vertical color stripes to verify transmission\r\n"
@@ -657,16 +578,11 @@ client.println(
             "a[i] = stripe;\r\n"
         "}\r\n"
     "}\r\n"
-    "console.log('Color conversion complete. First 20 color indices:', a.slice(0,20));\r\n"
     
     "// Count color distribution\r\n"
     "var colorCounts = [0,0,0,0,0,0,0];\r\n"
     "for(var idx=0; idx<a.length; idx++) {\r\n"
         "if(a[idx] >= 0 && a[idx] < 7) colorCounts[a[idx]]++;\r\n"
-    "}\r\n"
-    "console.log('Color distribution:');\r\n"
-    "for(var ci=0; ci<7; ci++) {\r\n"
-        "console.log('  Color', ci, curPal[ci], ':', colorCounts[ci], 'pixels (' + (colorCounts[ci]/a.length*100).toFixed(1) + '%)');\r\n"
     "}\r\n"
     
     "dispX=0;\r\n"
@@ -674,17 +590,14 @@ client.println(
     "stInd=0;\r\n"
     "xhReq=new XMLHttpRequest();\r\n"
     "rqPrf='http://'+getElm('ip_addr').value+'/';\r\n"
-    "console.log('Starting upload to:', rqPrf);\r\n"
   
     "// For 7.3 7-color display (simplified upload path)\r\n"
     "xhReq.onload=xhReq.onerror=function()\r\n"
     "{\r\n"
-        "console.log('Upload response received, stInd:', stInd);\r\n"
         "if(stInd==0)return u_data(a,-2,0,100);\r\n"
         "if(stInd==1)return u_done();\r\n"
     "};\r\n"
         
-    "console.log('Sending EPDa_ command to initialize display...');\r\n"
     "return u_send('EPDa_',false);\r\n"  
 "}\r\n\r\n");
 }
