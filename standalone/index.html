@@ -8,7 +8,9 @@
 </head>
 <body>
     <div class='header_back'>
-        <div class='header_face'></div>
+        <div class='header_face'>
+            <h2>E-Paper Display - Standalone Debug Version</h2>
+        </div>
     </div>
     <div class='content_back'>
         <div class='content_face'>
@@ -22,8 +24,11 @@
                             </tr>
                             <tr>
                                 <td colspan="4">
-                                    <input id="ip_addr" style="width:100%;text-align:center" type="text" value="192.168.1.100">
+                                    <input id="ip_addr" style="width:100%;text-align:center" type="text" value="192.168.1.100" onchange="updateMode()">
                                 </td>
+                            </tr>
+                            <tr>
+                                <td class='comment' colspan='4'><br><span id="modeIndicator">Mode: Standalone Debug</span></td>
                             </tr>
                             <tr>
                                 <td class='comment' colspan='4'><br>Bounds:</td>
@@ -32,6 +37,11 @@
                             <tr id='WH'></tr>
                         </table>       
                         <div id='RB'></div>
+                        <div style="margin-top: 20px;">
+                            <button onclick="downloadEncodedData()" style="width:100%; margin:5px 0; padding:10px; background:#4CAF50; color:white; border:none; border-radius:4px;">Download Encoded Data</button>
+                            <button onclick="clearConsole()" style="width:100%; margin:5px 0; padding:10px; background:#ff9800; color:white; border:none; border-radius:4px;">Clear Console</button>
+                            <button onclick="showDebugInfo()" style="width:100%; margin:5px 0; padding:10px; background:#2196F3; color:white; border:none; border-radius:4px;">Show Debug Info</button>
+                        </div>
                     </td>
                     <td class='content_body'>
                         <span class='title'>Original image</span><br>
@@ -51,7 +61,9 @@
         </div>
     </div>
     <div class='footer_back'>
-        <div class='footer_face' id='logTag'>
+        <div class='footer_face'>
+            <div id='logTag' style="margin-bottom: 10px;">Ready</div>
+            <div id='debugOutput' style="font-family: monospace; font-size: 12px; max-height: 200px; overflow-y: auto; background: #f5f5f5; padding: 10px; border: 1px solid #ddd;"></div>
         </div>
     </div>
     

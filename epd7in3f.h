@@ -212,6 +212,106 @@ static int get_font_index(char c) {
     return 0; // Default to space for unknown characters
 }
 
+// Debug test pattern with 7 color squares
+static void EPD_7IN3F_TestDebugPattern(void)
+{
+    Serial.println("\n=== SQUARES TEST (Direct) ===");
+    Serial.println("Sending: 7x 5x5 squares at (0,0)");
+    
+    EPD_SendCommand(0x10); // Data start transmission
+    
+    // Color values for 7-color display
+    const char* colorNames[] = {"Black", "White", "Green", "Blue", "Red", "Yellow", "Orange"};
+    // 0x0=Black, 0x1=White, 0x2=Green, 0x3=Blue, 0x4=Red, 0x5=Yellow, 0x6=Orange
+    
+    // Create pattern: 5x5 squares at top-left, no spacing, rest white
+    int square_size = 5;
+    int spacing = 0;
+    int y_start = 0;
+    int x_start = 0;
+    
+    uint32_t bytesSent = 0;
+    uint32_t colorPixelCount[7] = {0, 0, 0, 0, 0, 0, 0};
+    bool firstColorByte[7] = {true, true, true, true, true, true, true};
+    
+    for(int y = 0; y < 480; y++) {
+        for(int x = 0; x < 400; x++) { // 400 bytes = 800 pixels (2 pixels per byte)
+            byte pixel1_color = 0x1; // Default white
+            byte pixel2_color = 0x1; // Default white
+            
+            int pixel1_x = x * 2;
+            int pixel2_x = x * 2 + 1;
+            
+            // Check if we're in the square region
+            if(y >= y_start && y < y_start + square_size) {
+                // Check each color square
+                for(int color = 0; color < 7; color++) {
+                    int square_x = x_start + color * (square_size + spacing);
+                    
+                    if(pixel1_x >= square_x && pixel1_x < square_x + square_size) {
+                        pixel1_color = color;
+                        colorPixelCount[color]++;
+                        
+                        // Log first occurrence of each color
+                        if(firstColorByte[color] && color != 1) { // Skip white
+                            Serial.print("First ");
+                            Serial.print(colorNames[color]);
+                            Serial.print(" pixel at x=");
+                            Serial.print(pixel1_x);
+                            Serial.print(", y=");
+                            Serial.print(y);
+                            Serial.print(", byte#");
+                            Serial.println(bytesSent + 1);
+                            firstColorByte[color] = false;
+                        }
+                    }
+                    if(pixel2_x >= square_x && pixel2_x < square_x + square_size) {
+                        pixel2_color = color;
+                        colorPixelCount[color]++;
+                    }
+                }
+            }
+            
+            // Pack two pixels into one byte
+            byte data = (pixel1_color << 4) | pixel2_color;
+            EPD_SendData(data);
+            bytesSent++;
+            
+            // Only log the first row's critical bytes (first 18 that contain all colors)
+            if(y == 0 && x < 18) {
+                if(x == 0) Serial.println("First row bytes:");
+                if(pixel1_color != 1 || pixel2_color != 1) { // Skip white-only bytes
+                    Serial.print("  B");
+                    Serial.print(x);
+                    Serial.print(": 0x");
+                    if(data < 0x10) Serial.print("0");
+                    Serial.print(data, HEX);
+                    Serial.print(" [");
+                    Serial.print(colorNames[pixel1_color][0]); // Just first letter
+                    Serial.print("|");
+                    Serial.print(colorNames[pixel2_color][0]); // Just first letter
+                    Serial.println("]");
+                }
+            }
+        }
+    }
+    
+    // Quick summary - only non-white colors
+    Serial.print("Colors: ");
+    for(int i = 0; i < 7; i++) {
+        if(i != 1 && colorPixelCount[i] > 0) { // Skip white
+            Serial.print(colorNames[i][0]); // First letter
+            Serial.print(":");
+            Serial.print(colorPixelCount[i]);
+            Serial.print(" ");
+        }
+    }
+    Serial.println();
+    
+    EPD_7IN3F_Show();
+    Serial.println("SQUARES complete");
+}
+
 // Test function for "HELLO DAVID" text
 static void EPD_7IN3F_TestText(void)
 {

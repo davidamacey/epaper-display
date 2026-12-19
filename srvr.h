@@ -263,12 +263,21 @@ bool Srvr__loop()
                 break;
             }
 
+            // Test squares pattern with 7 color squares
+            if (Buff__signature(Buff__bufInd - 7, "SQUARES")) {
+                Serial.print("\r\nTEST SQUARES PATTERN\r\n");
+                EPD_dispIndex = 0;
+                EPD_dispInit();
+                EPD_7IN3F_TestDebugPattern();
+                break;
+            }
+
             // Image loading
             if (Buff__signature(Buff__bufInd - 4, "LOAD")) {
                 // Load data into the e-Paper
-                // if there is loading function for current channel (black or red)
-                if (EPD_dispLoad != 0)
+                if (EPD_dispLoad != 0) {
                     EPD_dispLoad();
+                }
                 //client.print("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n");
                 break;
             }

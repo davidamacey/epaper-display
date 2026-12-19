@@ -1,5 +1,5 @@
-// E-Paper Display JavaScript - Standalone Version
-// Clean JavaScript without C string escaping for easier debugging
+// E-Paper Display JavaScript - Standalone Debug Version
+// Full featured version with comprehensive logging and data export
 
 var srcBox, srcImg, dstImg;
 var epdArr, epdInd, palArr;
@@ -11,6 +11,11 @@ var dispW, dispH;
 var xhReq, dispX;
 var rqPrf, rqMsg;
 
+// Debug variables
+var lastProcessedData = null;
+var lastEncodedData = null;
+var processingLog = [];
+
 function getElm(n) { 
     return document.getElementById(n); 
 }
@@ -19,15 +24,132 @@ function setInn(n, i) {
     document.getElementById(n).innerHTML = i; 
 }
 
+// Enhanced logging functions
+function debugLog(message) {
+    console.log('[DEBUG] ' + message);
+    processingLog.push(new Date().toISOString() + ': ' + message);
+    
+    // Also show in UI debug output
+    var debugOutput = getElm('debugOutput');
+    if (debugOutput) {
+        debugOutput.innerHTML += '<div>' + new Date().toLocaleTimeString() + ': ' + message + '</div>';
+        debugOutput.scrollTop = debugOutput.scrollHeight;
+    }
+}
+
+function clearConsole() {
+    console.clear();
+    processingLog = [];
+    var debugOutput = getElm('debugOutput');
+    if (debugOutput) {
+        debugOutput.innerHTML = '';
+    }
+    debugLog('Console cleared');
+}
+
+function showDebugInfo() {
+    debugLog('=== DEBUG INFO ===');
+    debugLog('Current palette: ' + JSON.stringify(curPal));
+    debugLog('Current epdInd: ' + epdInd);
+    debugLog('Source image dimensions: ' + (srcImg ? (srcImg.width + 'x' + srcImg.height) : 'No image'));
+    debugLog('Canvas dimensions: dW=' + dW + ', dH=' + dH);
+    debugLog('Processing log entries: ' + processingLog.length);
+    
+    if (lastProcessedData) {
+        debugLog('Last processed data: ' + lastProcessedData.length + ' pixels');
+        debugLog('First 20 pixels: [' + lastProcessedData.slice(0, 20).join(', ') + ']');
+    }
+    
+    if (lastEncodedData) {
+        debugLog('Last encoded data: ' + lastEncodedData.length + ' bytes');
+        debugLog('First 20 encoded: ' + lastEncodedData.substring(0, 40));
+    }
+}
+
+// Data download functionality
+function downloadEncodedData() {
+    if (!lastEncodedData || !lastProcessedData) {
+        debugLog('No data to download - process an image first');
+        alert('No data to download. Please process an image first.');
+        return;
+    }
+    
+    var data = {
+        timestamp: new Date().toISOString(),
+        imageInfo: {
+            dimensions: srcImg ? (srcImg.width + 'x' + srcImg.height) : 'unknown',
+            processingMode: 'auto-scale with aspect ratio preservation',
+            palette: curPal,
+            totalPixels: lastProcessedData.length
+        },
+        pixelData: lastProcessedData,
+        encodedData: lastEncodedData,
+        colorDistribution: getColorDistribution(lastProcessedData),
+        firstRowAnalysis: analyzeFirstRow(lastProcessedData),
+        processingLog: processingLog
+    };
+    
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'epaper-debug-data-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    
+    debugLog('Downloaded debug data file: ' + a.download);
+}
+
+function getColorDistribution(pixelArray) {
+    var counts = [0, 0, 0, 0, 0, 0, 0];
+    for (var i = 0; i < pixelArray.length; i++) {
+        if (pixelArray[i] >= 0 && pixelArray[i] < 7) {
+            counts[pixelArray[i]]++;
+        }
+    }
+    return {
+        black: counts[0], white: counts[1], green: counts[2], 
+        blue: counts[3], red: counts[4], yellow: counts[5], orange: counts[6]
+    };
+}
+
+function analyzeFirstRow(pixelArray) {
+    var firstRow = pixelArray.slice(0, 800); // First row of 800px display
+    var analysis = {
+        firstPixels: firstRow.slice(0, 35),
+        isSquaresPattern: false,
+        expectedSquares: [0,0,0,0,0,1,1,1,1,1,2,2,2,2,2,3,3,3,3,3,4,4,4,4,4,5,5,5,5,5,6,6,6,6,6]
+    };
+    
+    // Check for SQUARES pattern
+    analysis.isSquaresPattern = true;
+    for (var i = 0; i < 35 && i < firstRow.length; i++) {
+        if (firstRow[i] !== analysis.expectedSquares[i]) {
+            analysis.isSquaresPattern = false;
+            break;
+        }
+    }
+    
+    return analysis;
+}
+
 function processFiles(files) {
+    debugLog('Processing file: ' + files[0].name + ' (size: ' + files[0].size + ' bytes)');
+    
     var file = files[0];
     var reader = new FileReader();
     srcImg = new Image();
     reader.onload = function(e) {
+        debugLog('File loaded successfully');
         setInn('srcBox', '<img id="imgView" class="sourceImage">');
         var img = getElm('imgView');
         img.src = e.target.result;
         srcImg.src = e.target.result;
+        srcImg.onload = function() {
+            debugLog('Source image loaded: ' + srcImg.width + 'x' + srcImg.height);
+        };
     };
     reader.readAsDataURL(file);
 }
@@ -50,9 +172,13 @@ function getNud(nm, vl) {
 }
 
 function Btn(nm, tx, fn) {
-    return '<div><label id="lbl_' + nm + '" class="menu_button" for="_' + nm + '">' + tx + '</label>' +
-           '<input class="hidden_input" id="_' + nm + '" type="' +
-           (nm == 0 ? 'file" onchange="' : 'button" onclick="') + fn + '"/></div>';
+    if (nm == 0) {
+        return '<div><label id="lbl_' + nm + '" class="menu_button" for="_' + nm + '">' + tx + '</label>' +
+               '<input class="hidden_input" id="_' + nm + '" type="file" onchange="' + fn + '"/></div>';
+    } else {
+        return '<div><label id="lbl_' + nm + '" class="menu_button" for="_' + nm + '">' + tx + '</label>' +
+               '<input class="hidden_input" id="_' + nm + '" type="button" onclick="' + fn + '"/></div>';
+    }
 }
 
 function RB(vl, tx) {
@@ -100,12 +226,13 @@ window.onload = function() {
         '<div style="padding:5px 0;border-top:1px solid #ccc;margin:5px 0;"></div>' +
         Btn(9, 'Upload image', 'uploadImage();') +
         '<div style="padding:5px 0;border-top:1px solid #ccc;margin:5px 0;"><b>Test patterns:</b></div>' +
-        Btn(10, 'Test: 7 colors', 'testPattern(10,"TEST","7 colors");') +
-        Btn(11, 'Test: Checkerboard', 'testPattern(11,"CHECKERBOARD","Checkerboard");') +
-        Btn(12, 'Test: Stripes', 'testPattern(12,"STRIPES","Stripes");') +
-        Btn(13, 'Test: Text', 'testPattern(13,"TEXT","Text");') +
-        Btn(15, 'Test: Motorcycle Image', 'testPattern(15,"IMAGE","Motorcycle");') +
-        Btn(14, 'Clear display', 'testPattern(14,"CLEAR","Clear");')
+        Btn(10, 'Test: 7 colors', "testPattern(10,'TEST','7 colors');") +
+        Btn(11, 'Test: Checkerboard', "testPattern(11,'CHECKERBOARD','Checkerboard');") +
+        Btn(12, 'Test: SQUARES', "testPattern(12,'SQUARES','SQUARES Debug');") +
+        Btn(13, 'Test: Stripes', "testPattern(13,'STRIPES','Stripes');") +
+        Btn(14, 'Test: Text', "testPattern(14,'TEXT','Text');") +
+        Btn(15, 'Test: Motorcycle Image', "testPattern(15,'IMAGE','Motorcycle');") +
+        Btn(16, 'Clear display', "testPattern(16,'CLEAR','Clear');")
     );
 
     setInn('XY', getNud('x', '0') + getNud('y', '0'));
@@ -159,26 +286,37 @@ function getErr(r, g, b, stdCol) {
 }
 
 function getNear(r, g, b) {
-    // Clamp and round input values for better matching
+    // Clamp and round input values
     r = Math.max(0, Math.min(255, Math.round(r)));
     g = Math.max(0, Math.min(255, Math.round(g)));
     b = Math.max(0, Math.min(255, Math.round(b)));
     
-    var ind = 0;
-    var err = getErr(r, g, b, curPal[0]);
-    for (var i = 1; i < curPal.length; i++) {
-        var cur = getErr(r, g, b, curPal[i]);
-        if (cur < err) {
-            err = cur;
-            ind = i;
+    // USE THE ACTUAL PALETTE, NOT HARDCODED VALUES!
+    if (!curPal || curPal.length === 0) {
+        console.error('getNear: curPal is not set!');
+        return 0;
+    }
+    
+    // Find nearest color in ACTUAL palette
+    var minDist = 999999999;
+    var bestIdx = 0;
+    for (var i = 0; i < curPal.length; i++) {
+        var pr = curPal[i][0];
+        var pg = curPal[i][1];
+        var pb = curPal[i][2];
+        var dist = (r - pr) * (r - pr) + (g - pg) * (g - pg) + (b - pb) * (b - pb);
+        if (dist < minDist) {
+            minDist = dist;
+            bestIdx = i;
         }
     }
     
-    // Debug first few color mappings
-    if (Math.random() < 0.001) {
-        console.log('getNear(' + r + ',' + g + ',' + b + ') -> color', ind, curPal[ind], 'error:', err);
+    // Debug orange specifically
+    if (r > 250 && g > 120 && g < 140 && b < 10) {
+        console.log('Orange color detected! RGB(' + r + ',' + g + ',' + b + ') -> idx:' + bestIdx);
     }
-    return ind;
+    
+    return bestIdx;
 }
 
 function procImgAuto(isLvl, isRed) { 
@@ -187,7 +325,7 @@ function procImgAuto(isLvl, isRed) {
 
 function setActiveButton(btnId) {
     // Remove active class from all buttons
-    for (var i = 1; i <= 15; i++) {
+    for (var i = 1; i <= 20; i++) {
         var lbl = getElm('lbl_' + i);
         if (lbl) lbl.classList.remove('active');
     }
@@ -198,14 +336,57 @@ function setActiveButton(btnId) {
 
 function testPattern(btnId, cmd, name) {
     setActiveButton(btnId);
-    setInn('logTag', 'Sending test pattern...');
-    var testReq = new XMLHttpRequest();
-    testReq.onload = testReq.onerror = function() {
-        setInn('logTag', 'Test pattern sent! Display updating...');
-        setTimeout(function() { setInn('logTag', 'Test complete.'); }, 3000);
+    debugLog('Creating test pattern: ' + name + ' (' + cmd + ')');
+    setInn('logTag', 'Creating test pattern: ' + name);
+    
+    // Create test pattern canvas
+    var testCanvas = document.createElement('canvas');
+    testCanvas.width = 800;
+    testCanvas.height = 480;
+    var ctx = testCanvas.getContext('2d');
+    
+    // Fill with white background
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, 800, 480);
+    
+    switch(cmd) {
+        case 'TEST':
+            createSevenColorTest(ctx);
+            break;
+        case 'CHECKERBOARD':
+        case 'CHECKER':
+            createCheckerboard(ctx);
+            break;
+        case 'SQUARES':
+            createSquaresPattern(ctx);
+            break;
+        case 'STRIPES':
+            createStripesPattern(ctx);
+            break;
+        case 'TEXT':
+            createTextPattern(ctx);
+            break;
+        case 'IMAGE':
+            createMotorcyclePattern(ctx);
+            break;
+        case 'CLEAR':
+            // Already white
+            break;
+    }
+    
+    // Display the test pattern
+    setInn('srcBox', '<canvas id="testCanvas" width="400" height="240" style="border:1px solid #ccc;"></canvas>');
+    var displayCanvas = getElm('testCanvas');
+    var displayCtx = displayCanvas.getContext('2d');
+    displayCtx.drawImage(testCanvas, 0, 0, 400, 240);
+    
+    // Set as source image for processing
+    srcImg = new Image();
+    srcImg.onload = function() {
+        debugLog('Test pattern created: ' + srcImg.width + 'x' + srcImg.height);
+        setInn('logTag', 'Test pattern ready for processing');
     };
-    testReq.open('POST', 'http://' + getElm('ip_addr').value + '/' + cmd, true);
-    testReq.send('');
+    srcImg.src = testCanvas.toDataURL();
 }
 
 function procImg(isLvl, isRed, autoScale) {
@@ -221,8 +402,17 @@ function procImg(isLvl, isRed, autoScale) {
         return;
     }
 
-    if (!isRed) palInd = palInd & 0xFE;
-    curPal = palArr[palInd];
+    // For 7.3" 7-color display, ALWAYS use palette 7 regardless of isRed flag
+    // The isRed flag is for other displays, not the 7-color one
+    if (epdInd === 0) { // 7.3" display is index 0
+        // Always use full 7-color palette
+        curPal = palArr[7];
+        console.log('7.3" display: forcing 7-color palette');
+    } else {
+        // Other displays: modify palette based on isRed
+        if (!isRed) palInd = palInd & 0xFE;
+        curPal = palArr[palInd];
+    }
     console.log('Using palette index:', palInd, 'Palette:', curPal);
     console.log('Palette colors:');
     for (var palIdx = 0; palIdx < curPal.length; palIdx++) {
@@ -251,32 +441,41 @@ function procImg(isLvl, isRed, autoScale) {
     var displayH = epdArr[epdInd][1];
 
     if (autoScale) {
-        // Auto-scale to fit display (preserve aspect ratio)
-        var scale = Math.min(displayW / sW, displayH / sH);
-        var scaledW = Math.floor(sW * scale);
-        var scaledH = Math.floor(sH * scale);
-        var offsetX = Math.floor((displayW - scaledW) / 2);
-        var offsetY = Math.floor((displayH - scaledH) / 2);
-        console.log('Scaling:', scale, 'Size:', scaledW + 'x' + scaledH, 'Offset:', offsetX + ',' + offsetY);
+        // If image is exact display size, no scaling required - just process
+        if (sW === displayW && sH === displayH) {
+            console.log('Image is exact display size (' + displayW + 'x' + displayH + '), processing directly without scaling');
+            source.width = sW;
+            source.height = sH;
+            source.getContext('2d').drawImage(srcImg, 0, 0, sW, sH);
+            dX = 0; dY = 0; dW = sW; dH = sH;
+        } else {
+            // Auto-scale to fit display (preserve aspect ratio)
+            var scale = Math.min(displayW / sW, displayH / sH);
+            var scaledW = Math.floor(sW * scale);
+            var scaledH = Math.floor(sH * scale);
+            var offsetX = Math.floor((displayW - scaledW) / 2);
+            var offsetY = Math.floor((displayH - scaledH) / 2);
+            console.log('Scaling:', scale, 'Size:', scaledW + 'x' + scaledH, 'Offset:', offsetX + ',' + offsetY);
 
-        // Create source canvas with ONLY the scaled image (no borders)
-        source.width = scaledW;
-        source.height = scaledH;
-        source.getContext('2d').drawImage(srcImg, 0, 0, scaledW, scaledH);
+            // Create source canvas with ONLY the scaled image (no borders)
+            source.width = scaledW;
+            source.height = scaledH;
+            source.getContext('2d').drawImage(srcImg, 0, 0, scaledW, scaledH);
 
-        // Verify source canvas has image data
-        var sourceData = source.getContext('2d').getImageData(0, 0, Math.min(20, scaledW), 1);
-        console.log('Source canvas first 20 bytes:', Array.from(sourceData.data.slice(0, 20)));
+            // Verify source canvas has image data
+            var sourceData = source.getContext('2d').getImageData(0, 0, Math.min(20, scaledW), 1);
+            console.log('Source canvas first 20 bytes:', Array.from(sourceData.data.slice(0, 20)));
 
-        // Process the scaled image area only
-        dX = 0; dY = 0; dW = scaledW; dH = scaledH;
-        sW = scaledW; sH = scaledH;
+            // Process the scaled image area only
+            dX = 0; dY = 0; dW = scaledW; dH = scaledH;
+            sW = scaledW; sH = scaledH;
+        }
 
         // Update UI
         getElm('nud_x').value = '0';
         getElm('nud_y').value = '0';
-        getElm('nud_w').value = scaledW;
-        getElm('nud_h').value = scaledH;
+        getElm('nud_w').value = dW;
+        getElm('nud_h').value = dH;
     } else {
         // Manual crop mode
         source.width = sW;
@@ -401,6 +600,9 @@ function procImg(isLvl, isRed, autoScale) {
     }
 
     canvas.getContext('2d').putImageData(pDst, 0, 0);
+    
+    debugLog('Image processing complete - ' + (isLvl ? 'Level mode' : 'Dithering mode'));
+    debugLog('Final canvas size: ' + canvas.width + 'x' + canvas.height);
 }
 
 // Upload functions
@@ -439,33 +641,59 @@ function u_show(a, k1, k2) {
 
 function u_data(a, c, k1, k2) {
     rqMsg = '';
+    
+    debugLog('u_data called - mode: ' + c + ', current pxInd: ' + pxInd + ', array length: ' + a.length);
 
     if (c == -1) {
+        debugLog('Using 16-bit word packing mode');
         while ((pxInd < a.length) && (rqMsg.length < 1000)) {
             var v = 0;
             for (var i = 0; i < 16; i += 2) if (pxInd < a.length) v |= (a[pxInd++] << i);
             rqMsg += wordToStr(v);
         }
     } else if (c == -2) {
-        while ((pxInd < a.length) && (rqMsg.length < 1000)) {
+        debugLog('Using 7-color display mode (2 pixels per byte)');
+        var bytesThisChunk = 0;
+        // For standalone mode, process all data at once instead of 1000 char chunks
+        var isStandalone = (typeof window !== 'undefined');
+        var maxChars = isStandalone ? a.length : 1000; // Standalone: process all, ESP32: chunk
+        debugLog('Processing mode: ' + (isStandalone ? 'Standalone (all data)' : 'ESP32 chunked') + 
+                ', maxChars: ' + maxChars + ', total pixels: ' + a.length);
+        
+        // In standalone mode: process all pixels. In ESP32 mode: limit to 1000 chars per chunk
+        while (pxInd < a.length && (isStandalone || rqMsg.length < 1000)) {
             // Pack 2 pixels per byte: (pixel1 << 4) | pixel2
             var pixel1 = (pxInd < a.length) ? a[pxInd++] : 0;
             var pixel2 = (pxInd < a.length) ? a[pxInd++] : 0;
             var byte_val = (pixel1 << 4) | pixel2;
-            // Debug first few bytes
-            if (pxInd <= 10) {
-                console.log('Packing pixels', pixel1, pixel2, '-> byte 0x' + byte_val.toString(16).padStart(2, '0'));
+            var encoded = byteToStr(byte_val);
+            
+            // Debug first few bytes and critical pattern bytes
+            if (bytesThisChunk < 20) {
+                debugLog('Byte ' + bytesThisChunk + ': pixels[' + pixel1 + ',' + pixel2 + '] -> 0x' + 
+                        byte_val.toString(16).toUpperCase().padStart(2, '0') + ' -> "' + encoded + '"');
             }
-            rqMsg += byteToStr(byte_val);
+            
+            rqMsg += encoded;
+            bytesThisChunk++;
         }
+        
+        debugLog('Encoded ' + bytesThisChunk + ' bytes in this chunk. Total pixels processed: ' + pxInd);
+        
+        // Store encoded data for debugging
+        if (!lastEncodedData) lastEncodedData = '';
+        lastEncodedData += rqMsg;
+        
     } else {
+        debugLog('Using bit-packed mode for color ' + c);
         while ((pxInd < a.length) && (rqMsg.length < 1000)) {
             var v = 0;
             for (var i = 0; i < 8; i++) if ((pxInd < a.length) && (a[pxInd++] != c)) v |= (128 >> i);
             rqMsg += byteToStr(v);
         }
     }
-
+    
+    debugLog('Generated message length: ' + rqMsg.length + ' characters');
     return u_show(a, k1, k2);
 }
 
@@ -485,16 +713,29 @@ function u_line(a, c, k1, k2) {
 
 function uploadImage() {
     var c = getElm('canvas');
-    console.log('Canvas element:', c);
+    debugLog('Starting upload process');
+    
     if (!c) { 
-        console.error('Canvas not found!'); 
+        debugLog('ERROR: No canvas found - process an image first');
+        alert('No processed image found! Please process an image first.');
         return; 
     }
     
+    // Prevent duplicate uploads - check if already uploading
+    if (window.uploadInProgress) {
+        debugLog('Upload already in progress, ignoring duplicate call');
+        return;
+    }
+    window.uploadInProgress = true;
+    
+    // Reset debug data
+    lastEncodedData = '';
+    processingLog.push('=== UPLOAD STARTED ===');
+    
     // Ensure palette is set correctly for 7-color display
-    var palInd = epdArr[epdInd][2];
-    curPal = palArr[palInd];
-    console.log('Upload: Using palette index:', palInd, 'Palette:', curPal);
+    // Force 7-color palette for our display (index 7)
+    curPal = palArr[7];
+    console.log('Upload: Using 7-color palette:', curPal);
     
     var imgW = c.width;
     var imgH = c.height;
@@ -503,23 +744,33 @@ function uploadImage() {
     // Create full-size display canvas for upload
     var displayW = 800;
     var displayH = 480;
-    var uploadCanvas = document.createElement('canvas');
-    uploadCanvas.width = displayW;
-    uploadCanvas.height = displayH;
-    var uploadCtx = uploadCanvas.getContext('2d');
-
-    // Fill with white background
-    uploadCtx.fillStyle = 'white';
-    uploadCtx.fillRect(0, 0, displayW, displayH);
-
-    // Center the dithered image
-    var offsetX = Math.floor((displayW - imgW) / 2);
-    var offsetY = Math.floor((displayH - imgH) / 2);
-    uploadCtx.drawImage(c, offsetX, offsetY);
-    console.log('Centered dithered image at', offsetX, offsetY, 'in', displayW + 'x' + displayH, 'canvas');
-
-    // Get image data from the full-size canvas
-    var p = uploadCtx.getImageData(0, 0, displayW, displayH);
+    
+    // Get image data - handle both exact size and scaled images
+    var p;
+    if (imgW === displayW && imgH === displayH) {
+        console.log('Canvas already correct size (' + displayW + 'x' + displayH + '), using directly');
+        p = c.getContext('2d').getImageData(0, 0, displayW, displayH);
+    } else {
+        console.log('Canvas size ' + imgW + 'x' + imgH + ' needs padding to ' + displayW + 'x' + displayH);
+        var uploadCanvas = document.createElement('canvas');
+        uploadCanvas.width = displayW;
+        uploadCanvas.height = displayH;
+        var uploadCtx = uploadCanvas.getContext('2d');
+        
+        // Fill with white background
+        uploadCtx.fillStyle = 'white';
+        uploadCtx.fillRect(0, 0, displayW, displayH);
+        
+        // Center the dithered image (preserve aspect ratio positioning)
+        var offsetX = Math.floor((displayW - imgW) / 2);
+        var offsetY = Math.floor((displayH - imgH) / 2);
+        uploadCtx.drawImage(c, offsetX, offsetY);
+        console.log('Centered dithered image at', offsetX, offsetY, 'in', displayW + 'x' + displayH, 'canvas');
+        
+        // Get image data from the full-size canvas
+        p = uploadCtx.getImageData(0, 0, displayW, displayH);
+    }
+    
     console.log('Upload canvas size:', displayW, 'x', displayH, 'ImageData length:', p.data.length);
     console.log('Upload canvas first 20 bytes:', Array.from(p.data.slice(0, 20)));
     
@@ -535,23 +786,324 @@ function uploadImage() {
             if (i < 10) {
                 var idx = (y * w + x) * 4;
                 var r = p.data[idx], g = p.data[idx + 1], b = p.data[idx + 2];
-                console.log('Pixel', i, 'RGB:', r, g, b, '->', a[i]);
+                debugLog('Pixel ' + i + ' RGB(' + r + ',' + g + ',' + b + ') -> color ' + a[i]);
             }
         }
     }
     
-    console.log('Processed', a.length, 'pixels. First 20:', a.slice(0, 20));
+    // Store processed data for debugging
+    lastProcessedData = a.slice(); // Copy array
+    
+    var colorDist = getColorDistribution(a);
+    debugLog('Processed ' + a.length + ' pixels');
+    debugLog('Color distribution: ' + JSON.stringify(colorDist));
+    debugLog('First 20 pixels: [' + a.slice(0, 20).join(', ') + ']');
+    
+    // Check for SQUARES pattern
+    var firstRowAnalysis = analyzeFirstRow(a);
+    if (firstRowAnalysis.isSquaresPattern) {
+        debugLog('✓ SQUARES PATTERN DETECTED!');
+        debugLog('First row matches expected sequence perfectly');
+    } else {
+        debugLog('Pattern analysis: First 35 pixels = [' + firstRowAnalysis.firstPixels.join(', ') + ']');
+    }
     dispX = 0;
     pxInd = 0;
     stInd = 0;
     xhReq = new XMLHttpRequest();
     rqPrf = 'http://' + getElm('ip_addr').value + '/';
 
-    // For 7.3" 7-color display (simplified upload path)
-    xhReq.onload = xhReq.onerror = function() {
-        if (stInd == 0) return u_data(a, -2, 0, 100); // Pack 2 pixels per byte
-        if (stInd == 1) return u_done();
+    // Check if we're in standalone mode or connecting to ESP32
+    var ipAddr = getElm('ip_addr').value;
+    var isStandalone = (ipAddr === 'localhost' || ipAddr === '127.0.0.1' || ipAddr === '192.168.1.100');
+    
+    if (isStandalone) {
+        // Standalone mode - process encoding directly for debugging
+        debugLog('Standalone mode: Processing encoding directly for debugging');
+        
+        pxInd = 0; // Reset pixel index
+        stInd = 0; // Reset stage index
+        
+        // Pack 2 pixels per byte for 7-color display
+        u_data(a, -2, 0, 100);
+        u_done();
+        
+        debugLog('Standalone encoding complete. Generated ' + lastEncodedData.length + ' encoded characters');
+        
+        setTimeout(function() { window.uploadInProgress = false; }, 1000);
+        return true;
+    } else {
+        // ESP32 mode - send HTTP requests to actual hardware
+        debugLog('ESP32 mode: Sending HTTP requests to ' + ipAddr);
+        
+        // Step 1: Initialize display
+        sendHttpRequest('EPDa_', '', function() {
+            debugLog('EPD initialized, encoding and sending image data...');
+            
+            // Encode the image data
+            pxInd = 0;
+            u_data(a, -2, 0, 100);
+            
+            // Step 2: Send encoded data
+            sendHttpRequest('LOAD_', lastEncodedData, function() {
+                debugLog('Image data loaded, refreshing display...');
+                
+                // Step 3: Refresh display
+                sendHttpRequest('SHOW_', '', function() {
+                    debugLog('ESP32 upload and display complete!');
+                    setTimeout(function() { window.uploadInProgress = false; }, 1000);
+                });
+            });
+        });
+        
+        return true;
+    }
+}
+
+// Mode indicator update function
+function updateMode() {
+    var ipAddr = getElm('ip_addr').value;
+    var isStandalone = (ipAddr === 'localhost' || ipAddr === '127.0.0.1' || ipAddr === '192.168.1.100');
+    var indicator = getElm('modeIndicator');
+    
+    if (indicator) {
+        if (isStandalone) {
+            indicator.innerHTML = 'Mode: <span style="color: blue;">Standalone Debug</span>';
+            debugLog('Mode: Standalone - patterns and images processed locally');
+        } else {
+            indicator.innerHTML = 'Mode: <span style="color: green;">ESP32 Hardware (' + ipAddr + ')</span>';
+            debugLog('Mode: ESP32 - commands sent to hardware at ' + ipAddr);
+        }
+    }
+}
+
+// Initialize mode on page load
+document.addEventListener('DOMContentLoaded', function() {
+    setTimeout(updateMode, 100); // Delay to ensure elements are ready
+});
+
+// HTTP request helper for ESP32 communication
+function sendHttpRequest(endpoint, data, callback) {
+    var ipAddr = getElm('ip_addr').value;
+    var url = 'http://' + ipAddr + '/' + endpoint;
+    
+    debugLog('HTTP POST to ' + url + (data ? ' with ' + data.length + ' bytes' : ''));
+    
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', url, true);
+    xhr.setRequestHeader('Content-Type', 'text/plain');
+    
+    xhr.onload = function() {
+        if (xhr.status === 200) {
+            debugLog('✅ ' + endpoint + ' success: ' + xhr.responseText);
+            if (callback) callback();
+        } else {
+            debugLog('❌ ' + endpoint + ' failed: ' + xhr.status + ' ' + xhr.responseText);
+        }
     };
     
-    return u_send('EPDa_', false);
+    xhr.onerror = function() {
+        debugLog('❌ ' + endpoint + ' network error');
+    };
+    
+    xhr.send(data);
+}
+
+// Enhanced test pattern function that works with both standalone and ESP32
+function testPattern(patternId, patternName, description) {
+    debugLog('Test pattern requested: ' + patternName + ' (ID: ' + patternId + ')');
+    
+    var ipAddr = getElm('ip_addr').value;
+    var isStandalone = (ipAddr === 'localhost' || ipAddr === '127.0.0.1' || ipAddr === '192.168.1.100');
+    
+    if (isStandalone) {
+        // Standalone mode - generate pattern on canvas
+        generateStandalonePattern(patternId, patternName, description);
+    } else {
+        // ESP32 mode - send HTTP request
+        var endpointMap = {
+            7: 'TEST_',        // 7-colors
+            8: 'CHECKERBOARD_', // Checkerboard  
+            12: 'SQUARES_',     // SQUARES
+            9: 'STRIPES_',      // Stripes
+            10: 'TEXT_',        // Text
+            11: 'CLEAR_'        // Clear (if needed)
+        };
+        
+        var endpoint = endpointMap[patternId];
+        if (endpoint) {
+            debugLog('Sending ' + patternName + ' request to ESP32...');
+            sendHttpRequest(endpoint, '', function() {
+                debugLog('✅ ' + patternName + ' pattern sent to ESP32 successfully');
+            });
+        } else {
+            debugLog('⚠️  Pattern ID ' + patternId + ' not implemented for ESP32 mode');
+            // Fall back to standalone mode
+            generateStandalonePattern(patternId, patternName, description);
+        }
+    }
+}
+
+// Standalone pattern generation (original logic)
+function generateStandalonePattern(patternId, patternName, description) {
+    debugLog('Generating standalone pattern: ' + patternName);
+    
+    // Create canvas for pattern
+    var canvas = document.createElement('canvas');
+    canvas.width = 800;
+    canvas.height = 480;
+    var ctx = canvas.getContext('2d');
+    
+    // Clear to white
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, 800, 480);
+    
+    // Generate pattern based on ID
+    switch(patternId) {
+        case 7:  // 7-colors test
+            createSevenColorTest(ctx);
+            break;
+        case 8:  // Checkerboard
+            createCheckerboard(ctx);
+            break;
+        case 12: // SQUARES debug
+            createSquaresPattern(ctx);
+            break;
+        case 9:  // Stripes
+            createStripesPattern(ctx);
+            break;
+        case 10: // Text
+            createTextPattern(ctx);
+            break;
+        case 11: // Clear
+            // Already cleared to white
+            break;
+        default:
+            debugLog('Unknown pattern ID: ' + patternId);
+            return;
+    }
+    
+    // Replace the display canvas
+    replaceDisplayCanvas(canvas);
+    
+    debugLog('Standalone pattern generated: ' + patternName);
+}
+
+// Helper function to replace the display canvas
+function replaceDisplayCanvas(newCanvas) {
+    // Remove existing canvas
+    var existingCanvas = getElm('canvas');
+    if (existingCanvas) {
+        existingCanvas.parentNode.removeChild(existingCanvas);
+    }
+    
+    // Add new canvas
+    newCanvas.id = 'canvas';
+    newCanvas.className = 'hidden_input';
+    
+    var dstBox = getElm('dstBox');
+    if (dstBox) {
+        // Clear existing content
+        dstBox.innerHTML = '<span class=\\'title\\'>Processed image</span><br>';
+        dstBox.appendChild(newCanvas);
+    } else {
+        // Fallback - append to body
+        document.body.appendChild(newCanvas);
+    }
+}
+
+// Test pattern creation functions
+function createSevenColorTest(ctx) {
+    debugLog('Creating 7-color test pattern (4x2 grid)');
+    var colors = ['black', 'blue', 'green', 'orange', 'red', 'yellow', 'white'];
+    var colorNames = ['Black', 'Blue', 'Green', 'Orange', 'Red', 'Yellow', 'White'];
+    
+    // Top half - first 4 colors (200x240 each)
+    for (var i = 0; i < 4; i++) {
+        ctx.fillStyle = colors[i];
+        ctx.fillRect(i * 200, 0, 200, 240);
+    }
+    
+    // Bottom half - last 3 colors + white (200x240 each)
+    for (var i = 0; i < 4; i++) {
+        var colorIndex = i + 4;
+        if (colorIndex >= colors.length) colorIndex = colors.length - 1; // Use white for last one
+        ctx.fillStyle = colors[colorIndex];
+        ctx.fillRect(i * 200, 240, 200, 240);
+    }
+    
+    debugLog('7-color test pattern created');
+}
+
+function createCheckerboard(ctx) {
+    debugLog('Creating checkerboard pattern');
+    var squareSize = 20;
+    
+    for (var y = 0; y < 480; y += squareSize) {
+        for (var x = 0; x < 800; x += squareSize) {
+            var isBlack = ((x / squareSize) + (y / squareSize)) % 2 === 0;
+            ctx.fillStyle = isBlack ? 'black' : 'white';
+            ctx.fillRect(x, y, squareSize, squareSize);
+        }
+    }
+    
+    debugLog('Checkerboard pattern created');
+}
+
+function createSquaresPattern(ctx) {
+    debugLog('Creating SQUARES debug pattern (5x5 color squares)');
+    var colors = ['black', 'white', 'green', 'blue', 'red', 'yellow', 'orange'];
+    var squareSize = 5;
+    
+    // Draw 7 squares at top-left
+    for (var i = 0; i < colors.length; i++) {
+        ctx.fillStyle = colors[i];
+        ctx.fillRect(i * squareSize, 0, squareSize, squareSize);
+    }
+    
+    debugLog('SQUARES pattern created - 7 colors x 5px each at (0,0)');
+}
+
+function createStripesPattern(ctx) {
+    debugLog('Creating vertical stripes pattern');
+    var colors = ['black', 'red', 'green', 'blue', 'yellow', 'orange', 'white'];
+    var stripeWidth = Math.floor(800 / colors.length);
+    
+    for (var i = 0; i < colors.length; i++) {
+        ctx.fillStyle = colors[i];
+        var x = i * stripeWidth;
+        var width = (i === colors.length - 1) ? 800 - x : stripeWidth; // Last stripe fills remaining space
+        ctx.fillRect(x, 0, width, 480);
+    }
+    
+    debugLog('Vertical stripes pattern created');
+}
+
+function createTextPattern(ctx) {
+    debugLog('Creating text pattern');
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, 800, 480);
+    
+    ctx.fillStyle = 'black';
+    ctx.font = '48px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('HELLO DAVID', 400, 200);
+    ctx.fillText('E-PAPER DISPLAY', 400, 280);
+    
+    debugLog('Text pattern created');
+}
+
+function createMotorcyclePattern(ctx) {
+    debugLog('Creating motorcycle placeholder pattern');
+    // Create a simple placeholder since we don't have the actual motorcycle image
+    ctx.fillStyle = 'lightgray';
+    ctx.fillRect(0, 0, 800, 480);
+    
+    ctx.fillStyle = 'black';
+    ctx.font = '32px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('MOTORCYCLE', 400, 220);
+    ctx.fillText('IMAGE PLACEHOLDER', 400, 260);
+    
+    debugLog('Motorcycle placeholder created');
 }

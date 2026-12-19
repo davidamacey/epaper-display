@@ -22,3 +22,11 @@ node_modules/
 
 # Configuration file (contains WiFi credentials)
 config.h
+*_config.h
+# Local debug dumps, photos and superseded duplicates (kept on disk, not committed)
+epaper-debug-data-*.json
+IMG_*.jpg
+/esp32_epaper_display.h
+/esp32_epaper_server.ino
+/fix_getnear.js
+/test_standalone_workflow.py

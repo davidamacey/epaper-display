@@ -1,0 +1,59 @@
+/**
+ * ESP32 E-Paper Display Server Configuration Template
+ * 
+ * Copy this file to esp32_epaper_config.h and update with your settings.
+ * This file provides the WiFi credentials and optional network configuration.
+ */
+
+#ifndef ESP32_EPAPER_CONFIG_H
+#define ESP32_EPAPER_CONFIG_H
+
+// =============================================================================
+// WIFI CONFIGURATION - UPDATE THESE VALUES
+// =============================================================================
+
+#define WIFI_SSID     "YOUR_WIFI_NETWORK_NAME"
+#define WIFI_PASSWORD "YOUR_WIFI_PASSWORD"
+
+// =============================================================================
+// OPTIONAL STATIC IP CONFIGURATION
+// =============================================================================
+// Uncomment and configure if you want a static IP address
+
+// #define USE_STATIC_IP
+// #define STATIC_IP     192, 168, 1, 100
+// #define GATEWAY_IP    192, 168, 1, 1  
+// #define SUBNET_MASK   255, 255, 255, 0
+// #define DNS_SERVER    8, 8, 8, 8
+
+// =============================================================================
+// DISPLAY AND HARDWARE CONFIGURATION (DO NOT CHANGE)
+// =============================================================================
+
+#define DISPLAY_WIDTH  800
+#define DISPLAY_HEIGHT 480
+
+// SPI pin definitions for ESP32 + Waveshare 7.3" e-Paper
+#define PIN_SPI_SCK  13
+#define PIN_SPI_DIN  14  
+#define PIN_SPI_CS   15
+#define PIN_SPI_BUSY 25
+#define PIN_SPI_RST  26
+#define PIN_SPI_DC   27
+
+// Pin level definitions
+#define LOW             0
+#define HIGH            1
+#define GPIO_PIN_SET    1
+#define GPIO_PIN_RESET  0
+
+// Color definitions for 7-color display
+#define COLOR_BLACK   0
+#define COLOR_WHITE   1
+#define COLOR_GREEN   2
+#define COLOR_BLUE    3
+#define COLOR_RED     4
+#define COLOR_YELLOW  5
+#define COLOR_ORANGE  6
+
+#endif // ESP32_EPAPER_CONFIG_H

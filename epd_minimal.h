@@ -122,22 +122,129 @@ void EPD_loadG()
     // Come back to the image data end
     Buff__bufInd -= 8;
 
+    // Track chunk numbers (reset on each new upload session)
+    static int chunkNumber = 0;
+    static int lastBufferSize = 0;
+    
+    // Reset counter if this looks like a new upload session
+    if(lastBufferSize > Buff__bufInd + 100) {
+        chunkNumber = 0;
+    }
+    lastBufferSize = Buff__bufInd;
+    
+    chunkNumber++;
+    
     // Get the index of the image data begin
-    int pos = Buff__bufInd - Buff__getWord(Buff__bufInd);
-
+    int dataLength = Buff__getWord(Buff__bufInd);
+    int pos = Buff__bufInd - dataLength;
+    
+    // Debug: Check what we're reading for length
+    if(chunkNumber == 1) {
+        Serial.print("Length word at pos ");
+        Serial.print(Buff__bufInd);
+        Serial.print(": '");
+        Serial.print((char)Buff__bufArr[Buff__bufInd]);
+        Serial.print((char)Buff__bufArr[Buff__bufInd+1]);
+        Serial.print((char)Buff__bufArr[Buff__bufInd+2]);
+        Serial.print((char)Buff__bufArr[Buff__bufInd+3]);
+        Serial.print("' decodes to ");
+        Serial.print(dataLength);
+        Serial.print(", data starts at pos ");
+        Serial.println(pos);
+    }
+    
+    if(chunkNumber == 1) {
+        Serial.println("\n=== FIRST CHUNK (SQUARES Test) ===");
+        Serial.print("Buffer pos=");
+        Serial.print(pos);
+        Serial.print(" to ");
+        Serial.println(Buff__bufInd);
+        Serial.print("Raw buffer at pos: ");
+        for(int i = 0; i < 40 && (pos + i) < Buff__bufInd; i++) {
+            Serial.print((char)Buff__bufArr[pos + i]);
+            if(i % 2 == 1) Serial.print(" ");
+        }
+        Serial.println();
+        
+        // Expected first 18 bytes for SQUARES pattern
+        const char* expectedEncoding[] = {
+            "aa", "aa", "ba", "bb", "bb",  // Black to White
+            "cc", "cc", "dc",               // Green to Blue
+            "dd", "dd",                     // Blue
+            "ee", "ee", "fe",               // Red to Yellow
+            "ff", "ff",                     // Yellow
+            "gg", "gg", "bg"                // Orange to White
+        };
+        
+        bool patternMatch = true;
+        
+        // Only check and report on the critical 18 bytes
+        for(int i = 0; i < 18 && (pos + i*2) < Buff__bufInd; i++) {
+            char ch1 = Buff__bufArr[pos + i*2];
+            char ch2 = Buff__bufArr[pos + i*2 + 1];
+            
+            // Only log if there's a mismatch
+            if(ch1 != expectedEncoding[i][0] || ch2 != expectedEncoding[i][1]) {
+                if(patternMatch) {
+                    Serial.println("MISMATCH at byte " + String(i) + ":");
+                }
+                Serial.print("  Got '");
+                Serial.print(ch1);
+                Serial.print(ch2);
+                Serial.print("' Expected '");
+                Serial.print(expectedEncoding[i]);
+                Serial.println("'");
+                patternMatch = false;
+            }
+        }
+        
+        if(patternMatch) {
+            Serial.println("✓ SQUARES pattern CORRECT!");
+        } else {
+            Serial.println("✗ SQUARES pattern FAILED!");
+        }
+    } else if(chunkNumber <= 3) {
+        // Only log chunk 2 and 3 briefly
+        Serial.print("Chunk ");
+        Serial.print(chunkNumber);
+        Serial.print(": ");
+        // Check if it's all white (bb)
+        bool allWhite = true;
+        for(int i = 0; i < 10 && (pos + i*2) < Buff__bufInd; i++) {
+            if(Buff__bufArr[pos + i*2] != 'b' || Buff__bufArr[pos + i*2 + 1] != 'b') {
+                allWhite = false;
+                break;
+            }
+        }
+        if(allWhite) {
+            Serial.println("All white (expected for rows 5+)");
+        } else {
+            Serial.println("Contains non-white data");
+        }
+    }
+    
     // Enumerate all of image data bytes
     while (pos < Buff__bufInd)
     {
         // Get current byte from obtained image data
         int value = Buff__getByte(pos);  
-		
+        
+        if(value < 0) {
+            // Send white if invalid
+            value = 0x11; // Two white pixels
+        }
+        
         // For 7-color display, send the byte as-is without swapping
         // Each byte contains 2 pixels: high nibble and low nibble
-        // Black:0x0;White:0x1;Green:0x2;Blue:0x3;Red:0x4;Yellow:0x5;Orange:0x6
         EPD_SendData((byte)value);
-		
+        
         // Increment the current byte index on 2 characters
         pos += 2;
+    }
+    
+    // Reset chunk counter after SHOW command
+    if(chunkNumber > 300) {
+        chunkNumber = 0;
     }
 }
 
